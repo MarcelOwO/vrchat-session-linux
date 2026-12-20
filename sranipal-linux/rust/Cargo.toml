@@ -1,0 +1,11 @@
+[workspace]
+members = ["crates/sranipal-core", "crates/sranipal-ffi", "crates/sranipal-usb", "crates/sranipal-hid", "crates/sranipal-v4l2", "crates/sranipal-runtime"]
+resolver = "2"
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+
+[profile.release]
+lto = "thin"
+codegen-units = 1

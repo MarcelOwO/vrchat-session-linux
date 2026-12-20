@@ -1,0 +1,8 @@
+[package]
+name = "sranipal-usb"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+sranipal-core = { path = "../sranipal-core" }
+libc = "=0.2.191"

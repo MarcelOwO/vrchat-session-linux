@@ -1,0 +1,14 @@
+[Desktop Entry]
+Type=Application
+Name=VRChat Session Linux
+Comment=Manage VRChat, headset audio, tracking and WayVR
+Exec="@LAUNCHER@/vrchat_desktop.py"
+StartupWMClass=vrchat-session-linux
+Icon=steam_icon_438100
+Terminal=false
+Categories=Game;
+Actions=ClassicLauncher;
+
+[Desktop Action ClassicLauncher]
+Name=Start with classic prompt
+Exec="@LAUNCHER@/start-vrchat.sh" --app-menu

@@ -1,0 +1,7 @@
+[Unit]
+Description=VIVE Pro Eye tracking runtime
+
+[Service]
+Type=exec
+ExecStart=/usr/bin/env sranipal-linux-eye-service --device auto --device-wait 10 --wake-on-discovery --prediction-status --reconnect-after-streaming --serve-before-eye --channel auto --info-method query --response-profile platform-service --subscription-fields service-empty --allow-partial-measurements --allow-wearable-fallback --clock-method auto --sync-interval 2 --runtime-ports 0 0
+KillSignal=SIGINT

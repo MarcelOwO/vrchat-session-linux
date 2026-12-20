@@ -1,0 +1,9 @@
+{
+  "ModuleId": "431dbadd-3c64-5beb-90fa-d48e1d59f6eb",
+  "ModuleName": "SRanipal Linux",
+  "Version": "0.1.8",
+  "IsLocal": true,
+  "ModuleDescription": "Eye and lower-face tracking from the local Linux SRanipal runtime.",
+  "UsageInstructions": "Start the Linux eye and lip services for the connected trackers. Select this local module for the channels you want to use.",
+  "DllFileName": "SRanipalExtTrackingModule.dll"
+}

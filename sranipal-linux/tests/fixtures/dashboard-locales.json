@@ -1,0 +1,94 @@
+{
+  "agreement_routes": {
+    "czech": {
+      "resource": "cs",
+      "culture": "cs",
+      "url": "https://www.htc.com/cz/terms/learn-more/"
+    },
+    "danish": {
+      "resource": "da",
+      "culture": "da",
+      "url": "https://www.htc.com/dk/terms/learn-more/"
+    },
+    "dutch": {
+      "resource": "nl",
+      "culture": "nl",
+      "url": "https://www.htc.com/nl/terms/learn-more/"
+    },
+    "english": {
+      "resource": "en",
+      "culture": "en-US",
+      "url": "https://www.htc.com/us/terms/learn-more/"
+    },
+    "finnish": {
+      "resource": "fi",
+      "culture": "fi",
+      "url": "https://www.htc.com/fi/terms/learn-more/"
+    },
+    "french": {
+      "resource": "fr",
+      "culture": "fr",
+      "url": "https://www.htc.com/fr/terms/learn-more/"
+    },
+    "german": {
+      "resource": "de",
+      "culture": "de",
+      "url": "https://www.htc.com/de/terms/learn-more/"
+    },
+    "italian": {
+      "resource": "it",
+      "culture": "it",
+      "url": "https://www.htc.com/it/terms/learn-more/"
+    },
+    "japanese": {
+      "resource": "ja",
+      "culture": "ja",
+      "url": "https://www.htc.com/jp/terms/learn-more/"
+    },
+    "koreana": {
+      "resource": "ko",
+      "culture": "ko",
+      "url": "https://www.htc.com/us/terms/learn-more/"
+    },
+    "latam": {
+      "resource": "es-US",
+      "culture": "es-US",
+      "url": "https://www.htc.com/latam/terms/learn-more/"
+    },
+    "norwegian": {
+      "resource": "nb",
+      "culture": "nb",
+      "url": "https://www.htc.com/no/terms/learn-more/"
+    },
+    "polish": {
+      "resource": "pl",
+      "culture": "pl",
+      "url": "https://www.htc.com/pl/terms/learn-more/"
+    },
+    "russian": {
+      "resource": "ru",
+      "culture": "ru",
+      "url": "https://www.htc.com/ru/terms/learn-more/"
+    },
+    "schinese": {
+      "resource": "zh-CN",
+      "culture": "zh-CN",
+      "url": "https://www.htc.com/cn/terms/learn-more/"
+    },
+    "spanish": {
+      "resource": "es",
+      "culture": "es",
+      "url": "https://www.htc.com/es/terms/learn-more/"
+    },
+    "swedish": {
+      "resource": "sv",
+      "culture": "sv",
+      "url": "https://www.htc.com/se/terms/learn-more/"
+    },
+    "tchinese": {
+      "resource": "zh-TW",
+      "culture": "zh-TW",
+      "url": "https://www.htc.com/tw/terms/learn-more/"
+    }
+  }
+}

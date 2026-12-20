@@ -1,0 +1,40 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "sranipal-linux-research"
+version = "0.1.0"
+description = "Experimental artifact analysis, inference, and SRanipal ABI bridge for Linux"
+requires-python = ">=3.10"
+dependencies = ["numpy>=1.26"]
+
+[project.optional-dependencies]
+extract = ["pymsi==0.0.0rc1", "olefile==0.47", "pefile==2024.8.26", "libarchive-c>=5.1"]
+images = ["opencv-python-headless>=4.8"]
+oracle = ["pefile==2024.8.26", "unicorn==2.1.4"]
+
+[project.scripts]
+sranipal-linux-probe = "sranipal_linux.probe:main"
+sranipal-linux-infer = "sranipal_linux.legacy_tvm:main"
+sranipal-linux-eye-decode = "sranipal_linux.eye_capture:main"
+sranipal-linux-hid-control = "sranipal_linux.hid_control:main"
+sranipal-linux-readout = "sranipal_linux.readout:main"
+sranipal-linux-live = "sranipal_linux.live_readout:main"
+sranipal-linux-eye-service = "sranipal_linux.eye_service_cli:main"
+sranipal-linux-status = "sranipal_linux.eye_diagnostics:main"
+sranipal-linux-health = "sranipal_linux.tracking_health:main"
+sranipal-linux-device = "sranipal_linux.eye_device_control:main"
+sranipal-linux-calibrate = "sranipal_linux.calibration_client:main"
+sranipal-linux-calibrate-vr = "sranipal_linux.calibration_vr_client:main"
+sranipal-linux-dashboard = "sranipal_linux.calibration_dashboard:main"
+sranipal-linux-lip-service = "sranipal_linux.lip_service_cli:main"
+
+[tool.setuptools]
+include-package-data = false
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+sranipal_linux = ["assets/manifest.json", "assets/dashboard-labels.json", "assets/calibration-fit-labels.npz"]

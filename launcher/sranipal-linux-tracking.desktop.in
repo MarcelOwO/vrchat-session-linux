@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=SRanipal Rust Face Tracking
+Comment=Start the Linux eye and face tracking engine for VRCFaceTracking
+Exec="@LAUNCHER@/start-rust-face-tracking"
+Icon=steam_icon_3329480
+Terminal=true
+Categories=Game;
+Keywords=VRChat;VRCFaceTracking;VIVE;Tracker;SRanipal;

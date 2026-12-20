@@ -1,0 +1,71 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+launcher_dir="$(dirname -- "$(realpath -- "${BASH_SOURCE[0]}")")"
+default_project="$launcher_dir/../sranipal-linux"
+project="$(realpath -m -- "${SRANIPAL_PROJECT_DIR:-$default_project}")"
+tracker="$project/start-tracking"
+mode="${1:-}"
+
+case "$mode" in
+    ""|--check|--running|--health) ;;
+    *)
+        printf 'Usage: %s [--check | --running | --health]\n' "${0##*/}" >&2
+        exit 2
+        ;;
+esac
+
+export PYTHONPATH="$project/src${PYTHONPATH:+:$PYTHONPATH}"
+if [[ $mode == --health ]]; then
+    exec "$project/.venv/bin/python" -m sranipal_linux.tracking_health
+fi
+
+if [[ ! -x $tracker || ! -x $project/.venv/bin/python ||
+      ! -x $project/rust/target/release/sranipal-facial ||
+      ! -x $project/rust/target/release/sranipal-host ||
+      ! -r $project/rust/target/release/libsranipal_ffi.so ]]; then
+    echo "Missing SRanipal build in $project. Run ./build-tracking.sh from the repository root." >&2
+    exit 1
+fi
+
+if [[ $mode == --check ]]; then
+    "$project/.venv/bin/python" "$tracker" --help >/dev/null
+    "$project/.venv/bin/python" "$project/tools/prepare_model_assets.py" --check
+    echo "SRanipal launcher, Python environment, and Rust engine found."
+    exit 0
+fi
+
+# Recognize an existing capture started directly or by the VRChat launcher.
+pattern=$(printf '%s' "$tracker" | sed 's/[][(){}.^$*+?|\\]/\\&/g')
+if pgrep -u "$UID" -f "^([^[:space:]]*/)?python(3(\.[[:digit:]]+)*)? $pattern([[:space:]]|$)" >/dev/null ||
+   pgrep -u "$UID" -x sranipal-facial >/dev/null; then
+    if [[ -z $mode ]]; then echo "SRanipal face tracking is already running."; fi
+    exit 0
+fi
+
+# Hold the same lock whether started from the menu or the VRChat session.
+exec {tracking_lock}<"$tracker"
+if ! flock -n "$tracking_lock"; then
+    if [[ -z $mode ]]; then echo "SRanipal face tracking is already running or starting."; fi
+    exit 0
+fi
+if [[ $mode == --running ]]; then exit 1; fi
+
+cd -- "$project"
+tracking_pid=
+stop_tracking() {
+    trap '' INT TERM HUP
+    if [[ -n $tracking_pid ]]; then
+        kill -TERM "$tracking_pid" 2>/dev/null || :
+        wait "$tracking_pid" || :
+    fi
+    exit "$1"
+}
+trap 'stop_tracking 130' INT
+trap 'stop_tracking 143' TERM
+trap 'stop_tracking 129' HUP
+echo "Starting SRanipal Rust face tracking. Press Ctrl+C to stop."
+"$project/.venv/bin/python" "$project/tools/prepare_model_assets.py" --check
+"$project/.venv/bin/python" "$tracker" --rust-facial --rust-eye-prediction --rust-host --allow-wearable-fallback --facial-diagnostics &
+tracking_pid=$!
+wait "$tracking_pid"

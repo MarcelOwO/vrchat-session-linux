@@ -1,0 +1,141 @@
+{
+  "setter_cases": [
+    {
+      "case": "initial factor again",
+      "argument_bits": "3f7cac083126e979",
+      "selector": 2,
+      "status": 0,
+      "enabled": true,
+      "filter_history": "reset"
+    },
+    {
+      "case": "interior",
+      "argument_bits": "3fd8000000000000",
+      "selector": 2,
+      "status": 0,
+      "enabled": true,
+      "filter_history": "reset"
+    },
+    {
+      "case": "same interior factor again",
+      "argument_bits": "3fd8000000000000",
+      "selector": 2,
+      "status": 0,
+      "enabled": true,
+      "filter_history": "reset"
+    },
+    {
+      "case": "below zero",
+      "argument_bits": "bf847ae147ae147b",
+      "selector": 2,
+      "status": 1,
+      "enabled": true,
+      "filter_history": "unchanged"
+    },
+    {
+      "case": "positive infinity",
+      "argument_bits": "7ff0000000000000",
+      "selector": 2,
+      "status": 1,
+      "enabled": true,
+      "filter_history": "unchanged"
+    },
+    {
+      "case": "negative infinity",
+      "argument_bits": "fff0000000000000",
+      "selector": 2,
+      "status": 1,
+      "enabled": true,
+      "filter_history": "unchanged"
+    },
+    {
+      "case": "other selector",
+      "argument_bits": "3fd0000000000000",
+      "selector": 3,
+      "status": 1,
+      "enabled": true,
+      "filter_history": "unchanged"
+    },
+    {
+      "case": "positive zero",
+      "argument_bits": "0000000000000000",
+      "selector": 2,
+      "status": 0,
+      "enabled": true,
+      "filter_history": "reset"
+    },
+    {
+      "case": "negative zero",
+      "argument_bits": "8000000000000000",
+      "selector": 2,
+      "status": 0,
+      "enabled": true,
+      "filter_history": "reset"
+    },
+    {
+      "case": "smallest positive subnormal",
+      "argument_bits": "0000000000000001",
+      "selector": 2,
+      "status": 0,
+      "enabled": true,
+      "filter_history": "reset"
+    },
+    {
+      "case": "next double below one",
+      "argument_bits": "3fefffffffffffff",
+      "selector": 2,
+      "status": 0,
+      "enabled": true,
+      "filter_history": "reset"
+    },
+    {
+      "case": "one",
+      "argument_bits": "3ff0000000000000",
+      "selector": 2,
+      "status": 0,
+      "enabled": false,
+      "filter_history": "bypass"
+    },
+    {
+      "case": "one again",
+      "argument_bits": "3ff0000000000000",
+      "selector": 2,
+      "status": 0,
+      "enabled": false,
+      "filter_history": "bypass"
+    },
+    {
+      "case": "next double above one",
+      "argument_bits": "3ff0000000000001",
+      "selector": 2,
+      "status": 1,
+      "enabled": false,
+      "filter_history": "unchanged"
+    },
+    {
+      "case": "quiet NaN with payload",
+      "argument_bits": "7ff8000000000042",
+      "selector": 2,
+      "status": 0,
+      "enabled": false,
+      "filter_history": "bypass"
+    },
+    {
+      "case": "negative quiet NaN with payload",
+      "argument_bits": "fff8000000000007",
+      "selector": 2,
+      "status": 0,
+      "enabled": false,
+      "filter_history": "bypass"
+    },
+    {
+      "case": "finite recovery",
+      "argument_bits": "3fd0000000000000",
+      "selector": 2,
+      "status": 0,
+      "enabled": true,
+      "filter_history": "reset"
+    }
+  ],
+  "initial_factor": 0.007
+}

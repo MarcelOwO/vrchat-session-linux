@@ -1,0 +1,9 @@
+[package]
+name = "sranipal-v4l2"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+libc = "=0.2.191"
+sranipal-core = { path = "../sranipal-core" }
+sha2 = "=0.10.9"

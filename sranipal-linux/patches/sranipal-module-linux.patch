@@ -1,0 +1,590 @@
+--- a/SRanipalExtTrackingModule/SRanipal_API.cs
++++ b/SRanipalExtTrackingModule/SRanipal_API.cs
+@@ -1,6 +1,7 @@
+ //========= Copyright 2019, HTC Corporation. All rights reserved. ===========
+ using System;
+ using System.Runtime.InteropServices;
++using System.Reflection;
+ 
+ namespace ViveSR
+ {
+@@ -17,19 +18,65 @@
+ 
+             private static IntPtr module = IntPtr.Zero;
+ 
++            private static readonly object NativeLock = new();
++            private static IntPtr linuxModule;
++
++            static SRanipal_API()
++            {
++                if (OperatingSystem.IsLinux())
++                    NativeLibrary.SetDllImportResolver(typeof(SRanipal_API).Assembly, ResolveLinuxImport);
++            }
++
++            private static IntPtr ResolveLinuxImport(string name, Assembly assembly, DllImportSearchPath? searchPath)
++            {
++                if (name != "SRanipal" && name != "SRanipal.dll")
++                    return IntPtr.Zero;
++                lock (NativeLock)
++                {
++                    if (linuxModule == IntPtr.Zero)
++                    {
++                        var directory = Path.GetDirectoryName(assembly.Location)
++                            ?? throw new InvalidOperationException("Module assembly has no directory.");
++                        linuxModule = NativeLibrary.Load(Path.Combine(directory, "libSRanipal.so"));
++                    }
++                    return linuxModule;
++                }
++            }
++
+             public static void InitialRuntime()
+             {
+-                if (module != IntPtr.Zero) 
++                if (OperatingSystem.IsLinux())
++                {
++                    ResolveLinuxImport("SRanipal", typeof(SRanipal_API).Assembly, null);
++                    return;
++                }
++                if (module != IntPtr.Zero)
+                     ReleaseRuntime();
+                 module = LoadLibrary("SRanipal.dll");
+             }
+ 
+             public static void ReleaseRuntime()
+             {
++                // P/Invoke caches resolved function pointers. Keep the Linux handle alive
++                // for the process lifetime, including module teardown/reinitialization.
++                if (OperatingSystem.IsLinux())
++                {
++                    if (linuxModule != IntPtr.Zero)
++                    {
++                        ReleaseLinuxTracker(2);
++                        ReleaseLinuxTracker(3);
++                    }
++                    return;
++                }
++                if (module == IntPtr.Zero)
++                    return;
+                 if (!FreeLibrary(module)) // ideally should never happen.
+                     throw new Exception($"Failed to release Lip module DLL.");
+                 module = IntPtr.Zero;
+             }
++
++            [DllImport("SRanipal", EntryPoint = "Release", CallingConvention = CallingConvention.Cdecl)]
++            private static extern Error ReleaseLinuxTracker(int anipalType);
+ 
+             [DllImport("SRanipal.dll", CallingConvention = CallingConvention.Cdecl)]
+             internal static extern Error Initial(int anipalType, IntPtr config);
+--- a/SRanipalExtTrackingModule/SRanipalTrackingInterface.cs
++++ b/SRanipalExtTrackingModule/SRanipalTrackingInterface.cs
+@@ -24,6 +24,12 @@
+                             isWireless = false;
+         private static Error eyeError = Error.UNDEFINED;
+         private static Error lipError = Error.UNDEFINED;
++        private bool identifyOnFirstEyeFrame;
++        private long nextEyeRetry;
++        private long nextLipRetry;
++        private readonly object retryLock = new();
++        private System.Threading.Tasks.Task<bool>? eyeRetryTask;
++        private System.Threading.Tasks.Task<bool>? lipRetryTask;
+ 
+         internal static Process? _process;
+         internal static IntPtr _processHandle;
+@@ -34,6 +40,11 @@
+         // Kernel32 SetDllDirectory
+         [DllImport("kernel32.dll", CharSet = CharSet.Unicode)]
+         private static extern bool SetDllDirectory(string lpPathName);
++
++        [DllImport("SRanipal", CallingConvention = CallingConvention.Cdecl)]
++        private static extern Error SRanipalLinux_GetEyeFrameCapabilities(ref EyeData_v2 data, [In, Out] byte[] image, int size, out int hasImage, out int hasExpression);
++        [DllImport("SRanipal", CallingConvention = CallingConvention.Cdecl)]
++        private static extern Error SRanipalLinux_GetLipFrameWithPreview(ref LipData_v2 data, [In, Out] byte[] image, int size, out int hasImage);
+         
+         private static bool Attach()
+         {
+@@ -59,6 +70,8 @@
+ 
+         public override (bool eyeSuccess, bool expressionSuccess) Initialize(bool eyeAvailable, bool expressionAvailable)
+         {
++            nextEyeRetry = 0;
++            nextLipRetry = 0;
+             System.Reflection.Assembly a = System.Reflection.Assembly.GetExecutingAssembly();
+             var hmdStream = a.GetManifestResourceStream("SRanipalExtTrackingModule.Assets.vive_hmd.png");
+             var lipStream = a.GetManifestResourceStream("SRanipalExtTrackingModule.Assets.vive_face_tracker.png");
+@@ -67,14 +80,19 @@
+             var currentDllDirectory = System.IO.Path.GetDirectoryName(System.Reflection.Assembly.GetExecutingAssembly().Location);
+             
+             // Get the directory of the sr_runtime.exe program from our start menu shortcut. This is where the SRanipal dlls are located.
+-            var srInstallDir = (string) Registry.LocalMachine.OpenSubKey(@"Software\VIVE\SRWorks\SRanipal")?.GetValue("ModuleFileName");
++            string? srInstallDir = null;
++            if (OperatingSystem.IsWindows())
++            {
++                using var key = Registry.LocalMachine.OpenSubKey(@"Software\VIVE\SRWorks\SRanipal");
++                srInstallDir = key?.GetValue("ModuleFileName") as string;
++            }
+ 
+             // Dang you SRanipal
+             var localAppData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+             var srLogsDirectory = Path.Combine(localAppData + @"Low\HTC Corporation\SR_Logs\SRAnipal_Logs");
+             
+             // Get logs that should be yeeted.
+-            if (Directory.Exists(srLogsDirectory))
++            if (OperatingSystem.IsWindows() && Directory.Exists(srLogsDirectory))
+             {
+                 string[] srLogFiles = Directory.GetFiles(srLogsDirectory);
+ 
+@@ -96,7 +114,7 @@
+                 }
+             }
+ 
+-            if (srInstallDir == null)
++            if (OperatingSystem.IsWindows() && srInstallDir == null)
+             {
+                 Logger.LogError("Bruh, SRanipal not installed. Assuming default path");
+                 srInstallDir = "C:\\Program Files\\VIVE\\SRanipal\\sr_runtime.exe";
+@@ -106,7 +124,8 @@
+             var srRuntimeVer = "1.3.1.1";   // We'll assume 1.3.1.1 if we can't find the version.
+             try
+             {
+-                srRuntimeVer = FileVersionInfo.GetVersionInfo(srInstallDir).FileVersion;
++                if (OperatingSystem.IsWindows() && srInstallDir != null)
++                    srRuntimeVer = FileVersionInfo.GetVersionInfo(srInstallDir).FileVersion ?? srRuntimeVer;
+             }
+             catch
+             {
+@@ -116,14 +135,45 @@
+             
+             Logger.LogInformation($"SRanipalExtTrackingModule: SRanipal version: {srRuntimeVer}");
+             
+-            SetDllDirectory(currentDllDirectory + "\\ModuleLibs\\" + (srRuntimeVer.StartsWith("1.3.6") ? "New" : "Old"));
++            if (OperatingSystem.IsWindows())
++                SetDllDirectory(currentDllDirectory + "\\ModuleLibs\\" + (srRuntimeVer.StartsWith("1.3.6") ? "New" : "Old"));
++            else if (!OperatingSystem.IsLinux())
++                throw new PlatformNotSupportedException("SRanipal module supports Windows and Linux.");
++
++            // Linux previews are enabled dynamically only when a producer
++            // publishes an image matching the current tracking frame.
++            UnifiedTracking.EyeImageData.SupportsImage = false;
++            UnifiedTracking.LipImageData.SupportsImage = false;
+ 
+             SRanipal_API.InitialRuntime(); // hack to unblock sranipal!!!
+ 
+-            eyeEnabled = InitTracker(SRanipal_Eye_v2.ANIPAL_TYPE_EYE_V2, "Eye");
+-            lipEnabled = InitTracker(SRanipal_Lip_v2.ANIPAL_TYPE_LIP_V2, "Lip");
++            bool waitForProducer = OperatingSystem.IsLinux() &&
++                Environment.GetEnvironmentVariable("SRANIPAL_LINUX_WAIT_FOR_PRODUCER") != "0";
++            if (waitForProducer)
++            {
++                // Activation may take seconds. Each requested channel can deliver
++                // its first frame as soon as its own initialization completes.
++                eyeEnabled = eyeAvailable;
++                lipEnabled = expressionAvailable;
++                long now = Stopwatch.GetTimestamp();
++                if (eyeEnabled)
++                {
++                    InvalidateEyeOutput();
++                    nextEyeRetry = now;
++                }
++                if (lipEnabled)
++                {
++                    InvalidateMouthOutput();
++                    nextLipRetry = now;
++                }
++            }
++            else
++            {
++                eyeEnabled = (!OperatingSystem.IsLinux() || eyeAvailable) && InitTracker(SRanipal_Eye_v2.ANIPAL_TYPE_EYE_V2, "Eye");
++                lipEnabled = (!OperatingSystem.IsLinux() || expressionAvailable) && InitTracker(SRanipal_Lip_v2.ANIPAL_TYPE_LIP_V2, "Lip");
++            }
+-
+-            if (eyeEnabled && Utils.HasAdmin)
++
++            if (OperatingSystem.IsWindows() && eyeEnabled && Utils.HasAdmin)
+             {
+                 var found = false;
+                 int tries = 0;
+@@ -164,7 +214,7 @@
+                 }
+             }
+             
+-            if (lipEnabled)
++            if (OperatingSystem.IsWindows() && lipEnabled)
+             {
+                 UnifiedTracking.LipImageData.SupportsImage = true;
+                 UnifiedTracking.LipImageData.ImageSize = (SRanipal_Lip_v2.ImageWidth, SRanipal_Lip_v2.ImageHeight);
+@@ -186,7 +236,8 @@
+                 streams.Add(lipStream);
+             ModuleInformation.StaticImages = streams;
+ 
+-            isViveProEye = SRanipal_Eye_API.IsViveProEye();
++            if (OperatingSystem.IsLinux()) identifyOnFirstEyeFrame = eyeEnabled;
++            else isViveProEye = SRanipal_Eye_API.IsViveProEye();
+ 
+             return (eyeAvailable && eyeEnabled, expressionAvailable && lipEnabled);
+         }
+@@ -216,6 +267,31 @@
+         
+         public override void Teardown()
+         {
++            nextEyeRetry = 0;
++            nextLipRetry = 0;
++            lock (retryLock)
++            {
++                eyeEnabled = false;
++                lipEnabled = false;
++                // The native Initial call may own newly allocated handles.
++                // Let it finish before ReleaseRuntime releases those handles.
++                try { eyeRetryTask?.GetAwaiter().GetResult(); }
++                catch (Exception error) { Logger.LogWarning(error, "Eye retry failed during teardown"); }
++                eyeRetryTask = null;
++                try { lipRetryTask?.GetAwaiter().GetResult(); }
++                catch (Exception error) { Logger.LogWarning(error, "Lip retry failed during teardown"); }
++                lipRetryTask = null;
++            }
++            if (OperatingSystem.IsLinux())
++            {
++                UnifiedTracking.EyeImageData.SupportsImage = false;
++                UnifiedTracking.LipImageData.SupportsImage = false;
++            }
++            if (lipData.image != IntPtr.Zero)
++            {
++                Marshal.FreeCoTaskMem(lipData.image);
++                lipData.image = IntPtr.Zero;
++            }
+             SRanipal_API.ReleaseRuntime();
+         }
+ 
+@@ -225,6 +301,11 @@
+ 
+             if (Status != ModuleState.Active)
+                 return;
++            if (OperatingSystem.IsLinux())
++            {
++                UpdateLinuxBridge();
++                return;
++            }
+             if (lipEnabled && !UpdateMouth())
+             {
+                 Logger.LogError("An error has occured when updating tracking. Reinitializing needed runtimes.");
+@@ -239,13 +320,231 @@
+             }
+         }
+ 
++        // Avoid repeatedly reinitializing and logging at the 100 Hz update
++        // rate while the producer is absent. The host controls activation;
++        // opt-in waiting permits requested channels to start without producers.
++        private void UpdateLinuxBridge()
++        {
++            long now = Stopwatch.GetTimestamp();
++            if (eyeEnabled)
++            {
++                if (nextEyeRetry == 0 || (now < nextEyeRetry && eyeRetryTask == null && eyeError == Error.DATA_NOT_FOUND))
++                {
++                    if (UpdateEye()) nextEyeRetry = 0;
++                    else
++                    {
++                        InvalidateEyeOutput();
++                        if (nextEyeRetry == 0) nextEyeRetry = now + Stopwatch.Frequency;
++                    }
++                }
++                else if (now >= nextEyeRetry)
++                {
++                    AdvanceLinuxRetry(true, ref eyeRetryTask, ref nextEyeRetry);
++                }
++            }
++            if (lipEnabled)
++            {
++                if (nextLipRetry == 0 || (now < nextLipRetry && lipRetryTask == null && lipError == Error.DATA_NOT_FOUND))
++                {
++                    if (UpdateMouth()) nextLipRetry = 0;
++                    else
++                    {
++                        InvalidateMouthOutput();
++                        if (nextLipRetry == 0) nextLipRetry = now + Stopwatch.Frequency;
++                    }
++                }
++                else if (now >= nextLipRetry)
++                {
++                    AdvanceLinuxRetry(false, ref lipRetryTask, ref nextLipRetry);
++                }
++            }
++        }
++
++        private void AdvanceLinuxRetry(bool eye, ref System.Threading.Tasks.Task<bool>? pending, ref long deadline)
++        {
++            lock (retryLock)
++            {
++                if (!(eye ? eyeEnabled : lipEnabled)) return;
++                pending ??= System.Threading.Tasks.Task.Run(() =>
++                {
++                    if (!eye) return InitTracker(SRanipal_Lip_v2.ANIPAL_TYPE_LIP_V2, "Lip");
++                    if (!InitTracker(SRanipal_Eye_v2.ANIPAL_TYPE_EYE_V2, "Eye")) return false;
++                    identifyOnFirstEyeFrame = true;
++                    return true;
++                });
++                if (!pending.IsCompleted) return;
++                try
++                {
++                    deadline = pending.GetAwaiter().GetResult() ? 0 : Stopwatch.GetTimestamp() + Stopwatch.Frequency;
++                }
++                catch (Exception error)
++                {
++                    Logger.LogWarning(error, "{Channel} retry failed", eye ? "Eye" : "Lip");
++                    deadline = Stopwatch.GetTimestamp() + Stopwatch.Frequency;
++                }
++                finally { pending = null; }
++            }
++        }
++
++        // VRCFaceTracking.ModuleProcess initializes missing values with 2^32.
++        private const float InvalidTrackingValue = 4294967296f;
++        private static readonly UnifiedExpressions[] EyeOutputShapes =
++        {
++            UnifiedExpressions.BrowInnerUpLeft,
++            UnifiedExpressions.BrowInnerUpRight,
++            UnifiedExpressions.BrowLowererLeft,
++            UnifiedExpressions.BrowLowererRight,
++            UnifiedExpressions.BrowOuterUpLeft,
++            UnifiedExpressions.BrowOuterUpRight,
++            UnifiedExpressions.BrowPinchLeft,
++            UnifiedExpressions.BrowPinchRight,
++            UnifiedExpressions.EyeSquintLeft,
++            UnifiedExpressions.EyeSquintRight,
++            UnifiedExpressions.EyeWideLeft,
++            UnifiedExpressions.EyeWideRight,
++        };
++        private static readonly UnifiedExpressions[] MouthOutputShapes =
++        {
++            UnifiedExpressions.CheekPuffLeft,
++            UnifiedExpressions.CheekPuffRight,
++            UnifiedExpressions.CheekSquintLeft,
++            UnifiedExpressions.CheekSquintRight,
++            UnifiedExpressions.CheekSuckLeft,
++            UnifiedExpressions.CheekSuckRight,
++            UnifiedExpressions.JawForward,
++            UnifiedExpressions.JawLeft,
++            UnifiedExpressions.JawOpen,
++            UnifiedExpressions.JawRight,
++            UnifiedExpressions.LipFunnelLowerLeft,
++            UnifiedExpressions.LipFunnelLowerRight,
++            UnifiedExpressions.LipFunnelUpperLeft,
++            UnifiedExpressions.LipFunnelUpperRight,
++            UnifiedExpressions.LipPuckerLowerLeft,
++            UnifiedExpressions.LipPuckerLowerRight,
++            UnifiedExpressions.LipPuckerUpperLeft,
++            UnifiedExpressions.LipPuckerUpperRight,
++            UnifiedExpressions.LipSuckLowerLeft,
++            UnifiedExpressions.LipSuckLowerRight,
++            UnifiedExpressions.LipSuckUpperLeft,
++            UnifiedExpressions.LipSuckUpperRight,
++            UnifiedExpressions.MouthClosed,
++            UnifiedExpressions.MouthCornerPullLeft,
++            UnifiedExpressions.MouthCornerPullRight,
++            UnifiedExpressions.MouthCornerSlantLeft,
++            UnifiedExpressions.MouthCornerSlantRight,
++            UnifiedExpressions.MouthDimpleLeft,
++            UnifiedExpressions.MouthDimpleRight,
++            UnifiedExpressions.MouthFrownLeft,
++            UnifiedExpressions.MouthFrownRight,
++            UnifiedExpressions.MouthLowerDownLeft,
++            UnifiedExpressions.MouthLowerDownRight,
++            UnifiedExpressions.MouthLowerLeft,
++            UnifiedExpressions.MouthLowerRight,
++            UnifiedExpressions.MouthRaiserLower,
++            UnifiedExpressions.MouthRaiserUpper,
++            UnifiedExpressions.MouthStretchLeft,
++            UnifiedExpressions.MouthStretchRight,
++            UnifiedExpressions.MouthUpperDeepenLeft,
++            UnifiedExpressions.MouthUpperDeepenRight,
++            UnifiedExpressions.MouthUpperLeft,
++            UnifiedExpressions.MouthUpperRight,
++            UnifiedExpressions.MouthUpperUpLeft,
++            UnifiedExpressions.MouthUpperUpRight,
++            UnifiedExpressions.TongueDown,
++            UnifiedExpressions.TongueLeft,
++            UnifiedExpressions.TongueOut,
++            UnifiedExpressions.TongueRight,
++            UnifiedExpressions.TongueRoll,
++            UnifiedExpressions.TongueUp,
++        };
++
++        private static void InvalidateEyeOutput()
++        {
++            UnifiedTracking.EyeImageData.SupportsImage = false;
++            ref var eyes = ref UnifiedTracking.Data.Eye;
++            eyes.Left.Gaze = new Vector2(InvalidTrackingValue, InvalidTrackingValue);
++            eyes.Right.Gaze = new Vector2(InvalidTrackingValue, InvalidTrackingValue);
++            eyes.Left.Openness = eyes.Right.Openness = InvalidTrackingValue;
++            eyes.Left.PupilDiameter_MM = eyes.Right.PupilDiameter_MM = InvalidTrackingValue;
++            foreach (var shape in EyeOutputShapes)
++                UnifiedTracking.Data.Shapes[(int)shape].Weight = InvalidTrackingValue;
++        }
++
++        private static void InvalidateMouthOutput()
++        {
++            UnifiedTracking.LipImageData.SupportsImage = false;
++            foreach (var shape in MouthOutputShapes)
++                UnifiedTracking.Data.Shapes[(int)shape].Weight = InvalidTrackingValue;
++        }
++
++        private static void CopyGrayscaleToRgba(byte[] gray, byte[] rgba)
++        {
++            for (int i = 0; i < gray.Length; i++)
++            {
++                int offset = i * 4;
++                rgba[offset] = gray[i];rgba[offset + 1] = gray[i];
++                rgba[offset + 2] = gray[i];rgba[offset + 3] = 255;
++            }
++        }
++
++        private void UpdateLinuxEyePreview(bool hasImage)
++        {
++            if (!hasImage)
++            {
++                UnifiedTracking.EyeImageData.SupportsImage = false;
++                return;
++            }
++            if (UnifiedTracking.EyeImageData.ImageData == null || UnifiedTracking.EyeImageData.ImageData.Length != eyeImageCache.Length * 4)
++                UnifiedTracking.EyeImageData.ImageData = new byte[eyeImageCache.Length * 4];
++            UnifiedTracking.EyeImageData.ImageSize = (200, 100);
++            CopyGrayscaleToRgba(eyeImageCache, UnifiedTracking.EyeImageData.ImageData);
++            UnifiedTracking.EyeImageData.SupportsImage = true;
++        }
++
++        private void UpdateLinuxLipPreview(bool hasImage)
++        {
++            if (!hasImage)
++            {
++                UnifiedTracking.LipImageData.SupportsImage = false;
++                return;
++            }
++            if (UnifiedTracking.LipImageData.ImageData == null || UnifiedTracking.LipImageData.ImageData.Length != lipImageCache.Length * 4)
++                UnifiedTracking.LipImageData.ImageData = new byte[lipImageCache.Length * 4];
++            UnifiedTracking.LipImageData.ImageSize = (800, 400);
++            CopyGrayscaleToRgba(lipImageCache, UnifiedTracking.LipImageData.ImageData);
++            UnifiedTracking.LipImageData.SupportsImage = true;
++        }
++
+         private bool UpdateEye()
+         {
+-            eyeError = SRanipal_Eye_API.GetEyeData_v2(ref eyeData);
++            int hasImage = 0;
++            int hasExpression = 1;
++            if (OperatingSystem.IsLinux())
++            {
++                eyeImageCache ??= new byte[200 * 100];
++                eyeError = SRanipalLinux_GetEyeFrameCapabilities(ref eyeData, eyeImageCache, eyeImageCache.Length, out hasImage, out hasExpression);
++            }
++            else
++                eyeError = SRanipal_Eye_API.GetEyeData_v2(ref eyeData);
+             if (eyeError != Error.WORK) return false;
+ 
++            if (identifyOnFirstEyeFrame)
++            {
++                isViveProEye = SRanipal_Eye_API.IsViveProEye();
++                identifyOnFirstEyeFrame = false;
++            }
+             UpdateEyeParameters(ref UnifiedTracking.Data.Eye, eyeData.verbose_data);
+-            UpdateEyeExpressions(ref UnifiedTracking.Data.Shapes, eyeData.expression_data);
++            if (hasExpression != 0)
++                UpdateEyeExpressions(ref UnifiedTracking.Data.Shapes, eyeData.expression_data);
++            else
++                foreach (var shape in EyeOutputShapes)
++                    UnifiedTracking.Data.Shapes[(int)shape].Weight = InvalidTrackingValue;
++
++            if (OperatingSystem.IsLinux())
++            {
++                UpdateLinuxEyePreview(hasImage != 0);
++                return true;
++            }
+ 
+             if (_processHandle == IntPtr.Zero || !UnifiedTracking.EyeImageData.SupportsImage) 
+                 return true;
+@@ -312,20 +611,26 @@
+         {
+             if (external.left.GetValidity(SingleEyeDataValidity.SINGLE_EYE_DATA_EYE_OPENNESS_VALIDITY))
+                 data.Left.Openness = external.left.eye_openness;
++            else if (OperatingSystem.IsLinux()) data.Left.Openness = InvalidTrackingValue;
+             if (external.right.GetValidity(SingleEyeDataValidity.SINGLE_EYE_DATA_EYE_OPENNESS_VALIDITY))
+                 data.Right.Openness = external.right.eye_openness;
++            else if (OperatingSystem.IsLinux()) data.Right.Openness = InvalidTrackingValue;
+ 
+             if (external.left.GetValidity(SingleEyeDataValidity.SINGLE_EYE_DATA_PUPIL_DIAMETER_VALIDITY))
+                 data.Left.PupilDiameter_MM = external.left.pupil_diameter_mm;
++            else if (OperatingSystem.IsLinux()) data.Left.PupilDiameter_MM = InvalidTrackingValue;
+             if (external.right.GetValidity(SingleEyeDataValidity.SINGLE_EYE_DATA_PUPIL_DIAMETER_VALIDITY))
+                 data.Right.PupilDiameter_MM = external.right.pupil_diameter_mm;
++            else if (OperatingSystem.IsLinux()) data.Right.PupilDiameter_MM = InvalidTrackingValue;
+             
+             if (isViveProEye)
+             {
+                 if (external.left.GetValidity(SingleEyeDataValidity.SINGLE_EYE_DATA_GAZE_DIRECTION_VALIDITY))
+                     data.Left.Gaze = external.left.gaze_direction_normalized.FlipXCoordinates();
++                else if (OperatingSystem.IsLinux()) data.Left.Gaze = new Vector2(InvalidTrackingValue, InvalidTrackingValue);
+                 if (external.right.GetValidity(SingleEyeDataValidity.SINGLE_EYE_DATA_GAZE_DIRECTION_VALIDITY))
+                     data.Right.Gaze = external.right.gaze_direction_normalized.FlipXCoordinates();
++                else if (OperatingSystem.IsLinux()) data.Right.Gaze = new Vector2(InvalidTrackingValue, InvalidTrackingValue);
+                 return;
+             }
+             
+@@ -337,6 +642,11 @@
+                 data.Left.Gaze = gaze_direction_normalized;
+                 data.Right.Gaze = gaze_direction_normalized;
+             }
++            else if (OperatingSystem.IsLinux())
++            {
++                data.Left.Gaze = new Vector2(InvalidTrackingValue, InvalidTrackingValue);
++                data.Right.Gaze = new Vector2(InvalidTrackingValue, InvalidTrackingValue);
++            }
+         }
+ 
+         private void UpdateEyeExpressions(ref UnifiedExpressionShape[] data, EyeExpression external)
+@@ -365,8 +675,21 @@
+         {
+-            lipError = SRanipal_Lip_API.GetLipData_v2(ref lipData);
++            int hasImage = 0;
++            if (OperatingSystem.IsLinux())
++            {
++                lipImageCache ??= new byte[800 * 400];
++                lipError = SRanipalLinux_GetLipFrameWithPreview(ref lipData, lipImageCache, lipImageCache.Length, out hasImage);
++            }
++            else
++                lipError = SRanipal_Lip_API.GetLipData_v2(ref lipData);
+             if (lipError != Error.WORK)
+                 return false;
+             UpdateMouthExpressions(ref UnifiedTracking.Data, lipData.prediction_data);
++
++            if (OperatingSystem.IsLinux())
++            {
++                UpdateLinuxLipPreview(hasImage != 0);
++                return true;
++            }
+ 
+             if (lipData.image == IntPtr.Zero || !UnifiedTracking.LipImageData.SupportsImage) 
+                 return true;
+@@ -424,8 +747,8 @@
+
+                 data.Shapes[(int)UnifiedExpressions.LipFunnelUpperLeft].Weight = external.blend_shape_weight[(int)LipShape_v2.MouthUpperOverturn];
+                 data.Shapes[(int)UnifiedExpressions.LipFunnelUpperRight].Weight = external.blend_shape_weight[(int)LipShape_v2.MouthUpperOverturn];
+-                data.Shapes[(int)UnifiedExpressions.LipFunnelLowerLeft].Weight = external.blend_shape_weight[(int)LipShape_v2.MouthUpperOverturn];
+-                data.Shapes[(int)UnifiedExpressions.LipFunnelLowerRight].Weight = external.blend_shape_weight[(int)LipShape_v2.MouthUpperOverturn];
++                data.Shapes[(int)UnifiedExpressions.LipFunnelLowerLeft].Weight = external.blend_shape_weight[(int)LipShape_v2.MouthLowerOverturn];
++                data.Shapes[(int)UnifiedExpressions.LipFunnelLowerRight].Weight = external.blend_shape_weight[(int)LipShape_v2.MouthLowerOverturn];
+
+                 data.Shapes[(int)UnifiedExpressions.LipSuckUpperLeft].Weight = external.blend_shape_weight[(int)LipShape_v2.MouthUpperInside];
+                 data.Shapes[(int)UnifiedExpressions.LipSuckUpperRight].Weight = external.blend_shape_weight[(int)LipShape_v2.MouthUpperInside];
+@@ -480,11 +803,11 @@
+                 data.Shapes[(int)UnifiedExpressions.MouthDimpleLeft].Weight = external.blend_shape_weight[(int)LipShape_v2.MouthSmileLeft];
+                 data.Shapes[(int)UnifiedExpressions.MouthDimpleRight].Weight = external.blend_shape_weight[(int)LipShape_v2.MouthSmileRight];
+
+-                data.Shapes[(int)UnifiedExpressions.MouthStretchLeft].Weight = external.blend_shape_weight[(int)LipShape_v2.MouthSadRight];
++                data.Shapes[(int)UnifiedExpressions.MouthStretchLeft].Weight = external.blend_shape_weight[(int)LipShape_v2.MouthSadLeft];
+                 data.Shapes[(int)UnifiedExpressions.MouthStretchRight].Weight = external.blend_shape_weight[(int)LipShape_v2.MouthSadRight];
+
+                 #endregion
+             }
+         }
+     }
+-}
+\ No newline at end of file
++}

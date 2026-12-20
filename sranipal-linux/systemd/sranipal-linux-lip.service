@@ -1,0 +1,7 @@
+[Unit]
+Description=VIVE facial tracking runtime
+
+[Service]
+Type=exec
+ExecStart=/usr/bin/env sranipal-linux-lip-service --node auto --usb-id 0bb4:0321 --device-wait 10 --wait-for-first-camera --packing query-uvc --version both --timestamp host-monotonic --capture-backend v4l2 --configure-facial-sensor --reconnect --runtime-ports 0 0 --hosted-input
+KillSignal=SIGINT

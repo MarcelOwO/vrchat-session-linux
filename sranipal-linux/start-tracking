@@ -1,0 +1,151 @@
+#!/usr/bin/env python3
+"""Stream eye and facial tracking from the connected VIVE to the local SRanipal bridge."""
+from pathlib import Path
+import argparse
+import signal
+import subprocess
+import sys
+import time
+
+
+PROJECT = Path(__file__).resolve().parent
+PYTHON = PROJECT / ".venv" / "bin" / "python"
+RUST_FACIAL = PROJECT / "rust" / "target" / "release" / "sranipal-facial"
+
+SERVICES = {
+    "Eye": ("sranipal_linux.eye_service_cli",
+            "--device", "auto", "--device-wait", "10", "--wake-on-discovery",
+            "--reconnect-after-streaming", "--serve-before-eye", "--channel", "auto", "--info-method", "query",
+            "--response-profile", "platform-service", "--subscription-fields", "service-empty",
+            "--allow-partial-measurements", "--clock-method", "auto", "--sync-interval", "2",
+            "--runtime-ports", "0", "0"),
+    "Facial": ("sranipal_linux.lip_service_cli",
+               "--node", "auto", "--device-wait", "10", "--wait-for-first-camera", "--usb-id", "0bb4:0321",
+               "--capture-backend", "v4l2", "--configure-facial-sensor", "--packing", "query-uvc",
+               "--version", "both", "--timestamp", "host-monotonic", "--preview", "--reconnect", "--hosted-input"),
+}
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__, epilog="Ctrl+C stops both services.")
+    parser.add_argument("--eye-images", action="store_true",
+                        help="Use eye cameras for continuous eyelid openness and expressions "
+                             "(experimental; requires image access). The default uses tracker-reported blinks.")
+    parser.add_argument("--rust-eye-prediction", action="store_true",
+                        help="Enable eye images and run the camera-based eyelid and expression predictor in Rust.")
+    parser.add_argument("--allow-wearable-fallback", action="store_true",
+                        help="Keep wearable gaze and blinks if the eye tracker refuses camera images.")
+    parser.add_argument("--rust-facial", action="store_true",
+                        help="Run the experimental Rust facial tracker and send its predictions "
+                             "to the same SRanipal service used by VRCFaceTracking.")
+    parser.add_argument("--facial-diagnostics", action="store_true",
+                        help="Enable live facial status for sranipal-linux-status --module face.")
+    parser.add_argument("--rust-runtime-registry", action="store_true",
+                        help="Use Rust to manage shared SDK module handles, links and client ownership.")
+    parser.add_argument("--rust-callbacks", action="store_true",
+                        help="Deliver eye and facial SDK callbacks from hosted modules or frame files through Rust.")
+    parser.add_argument("--rust-host", action="store_true",
+                        help="Use Rust for SDK connections, master requests, module ownership and callbacks.")
+    parser.add_argument("--desktop-eye-power", action="store_true",
+                        help="Use the Windows desktop eye power sequence at startup and while enabled (experimental).")
+    parser.add_argument("--restore-calibration", action="store_true",
+                        help="Apply this tracker's saved eye calibration at startup if its profile ID differs.")
+    args = parser.parse_args()
+    services = dict(SERVICES)
+    services["Eye"] += ("--startup-calibration", "saved-profile" if args.restore_calibration else "off")
+    if args.desktop_eye_power:
+        services["Eye"] += ("--desktop-eye-power",)
+    camera_eyes = args.eye_images or args.rust_eye_prediction
+    services["Eye"] += ("--association", "htc-buffer" if camera_eyes else "wearable-only")
+    if args.allow_wearable_fallback:
+        if not camera_eyes:
+            parser.error("--allow-wearable-fallback requires --eye-images or --rust-eye-prediction")
+        services["Eye"] += ("--allow-wearable-fallback",)
+    if camera_eyes or args.desktop_eye_power:
+        services["Eye"] += ("--diagnostics",)
+    if args.rust_eye_prediction:
+        services["Eye"] += ("--rust-eye-prediction",)
+    if args.rust_host:
+        services["Eye"] += ("--runtime-outputs", "rust", "--runtime-control", "rust", "--runtime-transport", "rust")
+    if args.rust_runtime_registry or args.rust_host:
+        services["Eye"] += ("--runtime-registry", "rust")
+    if args.rust_callbacks or args.rust_host:
+        services["Eye"] += ("--runtime-callbacks", "rust")
+    commands = {name: [PYTHON, "-m", *options] for name, options in services.items()}
+    if args.rust_facial:
+        sys.path.insert(0, str(PROJECT / "src"))
+        from sranipal_linux.model_assets import asset_root
+        commands["Facial"] = [
+            RUST_FACIAL, "--live", "--assets", asset_root(),
+            "--usb-id", "0bb4:0321", "--device-wait", "10", "--wait-for-first-camera", "--configure-facial-sensor",
+            "--packing", "query-uvc", "--version", "both", "--timestamp", "host",
+            "--reconnect", "--hosted-input",
+        ]
+    if args.facial_diagnostics:
+        commands["Facial"].append("--diagnostics")
+    processes = {}
+    stopping = False
+    def stop(signum, frame):
+        nonlocal stopping
+        stopping = True
+
+    signal.signal(signal.SIGINT, stop)
+    signal.signal(signal.SIGTERM, stop)
+    result = 0
+    try:
+        print("Starting eye and facial tracking. Press Ctrl+C to stop.", flush=True)
+        if args.rust_eye_prediction:
+            print("Eye mode: camera-based eyelids with Rust prediction (experimental).", flush=True)
+        elif camera_eyes:
+            print("Eye mode: camera-based eyelids (experimental).", flush=True)
+        else:
+            print("Eye mode: wearable gaze and binary blinks; gradual eyelids require --eye-images (experimental).", flush=True)
+        if args.rust_facial:
+            print("Facial mode: Rust capture and inference (experimental).", flush=True)
+        for name, command in commands.items():
+            if stopping:
+                break
+            try:
+                processes[name] = subprocess.Popen(command, stdin=subprocess.DEVNULL,
+                                                   start_new_session=True)
+            except OSError as error:
+                print(f"Could not start {name.lower()} tracking: {error}", file=sys.stderr)
+                if args.rust_facial and name == "Facial" and isinstance(error, FileNotFoundError):
+                    print("Build the Rust tracker from the project directory with "
+                          "`cargo build --manifest-path rust/Cargo.toml --release --locked --bin sranipal-facial`.",
+                          file=sys.stderr)
+                result = 1
+        while processes and not stopping:
+            for name, child in tuple(processes.items()):
+                code = child.poll()
+                if code is not None:
+                    print(f"{name} service exited (status {code}).", file=sys.stderr)
+                    result = code if code > 0 else 1
+                    del processes[name]
+                    if processes:
+                        print(f"Still running: {', '.join(processes)} tracking.", file=sys.stderr)
+            if not stopping:
+                time.sleep(.1)
+    except OSError as error:
+        print(f"Could not start tracking: {error}", file=sys.stderr)
+        result = 1
+    finally:
+        for child in processes.values():
+            if child.poll() is None:
+                child.send_signal(signal.SIGINT)
+        for name, child in processes.items():
+            try:
+                code = child.wait(timeout=10)
+                if code not in (0, -signal.SIGINT) and result == 0:
+                    print(f"{name} shutdown returned {code}.", file=sys.stderr)
+                    result = 1
+            except subprocess.TimeoutExpired:
+                print(f"{name} service did not finish shutdown within 10 seconds.", file=sys.stderr)
+                child.kill()
+                child.wait()
+                result = 1
+    return result
+
+
+if __name__ == "__main__":
+    sys.exit(main())

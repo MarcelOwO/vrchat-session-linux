@@ -1,0 +1,4 @@
+# Unified diff context lines have significant spaces and must keep the original line endings.
+*.patch -text whitespace=-trailing-space
+*.npz binary
+*.png binary

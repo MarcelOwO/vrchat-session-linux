@@ -1,0 +1,376 @@
+{
+  "original_managed_replay": {
+    "rays": {
+      "left": {
+        "valid": true,
+        "unity_origin_m": [
+          0.123,
+          -0.042000003,
+          0.512
+        ],
+        "unity_direction": [
+          -0.6,
+          -0.8,
+          0
+        ],
+        "independent_direction_setter": [
+          0.6,
+          -0.8,
+          0
+        ]
+      },
+      "right": {
+        "valid": true,
+        "unity_origin_m": [
+          0.124000005,
+          -0.043,
+          0.513
+        ],
+        "unity_direction": [
+          -0.6,
+          -0.8,
+          0
+        ],
+        "independent_direction_setter": [
+          0.6,
+          -0.8,
+          0
+        ]
+      },
+      "combined": {
+        "valid": true,
+        "unity_origin_m": [
+          0.125,
+          -0.044000003,
+          0.514
+        ],
+        "unity_direction": [
+          -0.6,
+          -0.8,
+          0
+        ],
+        "independent_direction_setter": [
+          0.6,
+          -0.8,
+          0
+        ]
+      },
+      "origin_only": {
+        "valid": false,
+        "unity_origin_m": [
+          0,
+          0,
+          0
+        ],
+        "unity_direction": [
+          0,
+          0,
+          1
+        ],
+        "independent_direction_setter": [
+          0.6,
+          -0.8,
+          0
+        ]
+      },
+      "both_bits": {
+        "valid": true,
+        "unity_origin_m": [
+          0.125,
+          -0.044000003,
+          0.514
+        ],
+        "unity_direction": [
+          -0.6,
+          -0.8,
+          0
+        ],
+        "independent_direction_setter": [
+          0.6,
+          -0.8,
+          0
+        ]
+      },
+      "zero": {
+        "valid": true,
+        "unity_origin_m": [
+          0.125,
+          -0.044000003,
+          0.514
+        ],
+        "unity_direction": [
+          0,
+          0,
+          0
+        ],
+        "independent_direction_setter": [
+          0,
+          0,
+          0
+        ]
+      },
+      "epsilon_below": {
+        "valid": true,
+        "unity_origin_m": [
+          0.125,
+          -0.044000003,
+          0.514
+        ],
+        "unity_direction": [
+          0,
+          0,
+          0
+        ],
+        "independent_direction_setter": [
+          0,
+          0,
+          0
+        ]
+      },
+      "epsilon": {
+        "valid": true,
+        "unity_origin_m": [
+          0.125,
+          -0.044000003,
+          0.514
+        ],
+        "unity_direction": [
+          0,
+          0,
+          0
+        ],
+        "independent_direction_setter": [
+          0,
+          0,
+          0
+        ]
+      },
+      "epsilon_above": {
+        "valid": true,
+        "unity_origin_m": [
+          0.125,
+          -0.044000003,
+          0.514
+        ],
+        "unity_direction": [
+          -1,
+          0,
+          0
+        ],
+        "independent_direction_setter": [
+          1,
+          0,
+          0
+        ]
+      },
+      "nan_component": {
+        "valid": true,
+        "unity_origin_m": [
+          0.125,
+          -0.044000003,
+          0.514
+        ],
+        "unity_direction": [
+          0,
+          0,
+          0
+        ],
+        "independent_direction_setter": [
+          0,
+          0,
+          0
+        ]
+      }
+    },
+    "poses": {
+      "identity": {
+        "openvr_rows": [
+          1,
+          0,
+          0,
+          0,
+          0,
+          1,
+          0,
+          0,
+          0,
+          0,
+          1,
+          0
+        ],
+        "unity_position": [
+          0,
+          0,
+          0
+        ],
+        "unity_quaternion_xyzw": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "local_openvr_origin": [
+          0.25,
+          -0.5,
+          0.125
+        ],
+        "local_openvr_dir": [
+          0.6,
+          0,
+          -0.8
+        ],
+        "managed_unit_scale_world_origin": [
+          0.25,
+          -0.5,
+          0.125
+        ],
+        "managed_unit_scale_world_dir": [
+          0.6,
+          0,
+          -0.8
+        ]
+      },
+      "oblique": {
+        "openvr_rows": [
+          0.13333334,
+          0.93333334,
+          0.33333334,
+          -2,
+          -0.6666667,
+          0.33333334,
+          -0.6666667,
+          1,
+          -0.73333335,
+          -0.13333334,
+          0.6666667,
+          0.25
+        ],
+        "unity_position": [
+          -2,
+          1,
+          -0.25
+        ],
+        "unity_quaternion_xyzw": [
+          -0.18257414,
+          -0.3651484,
+          -0.5477226,
+          0.7302968
+        ],
+        "local_openvr_origin": [
+          0.25,
+          -0.5,
+          0.125
+        ],
+        "local_openvr_dir": [
+          0.6,
+          0,
+          -0.8
+        ],
+        "managed_unit_scale_world_origin": [
+          -2.3916667,
+          0.5833333,
+          0.2166667
+        ],
+        "managed_unit_scale_world_dir": [
+          -0.18666682,
+          0.13333324,
+          -0.97333336
+        ]
+      },
+      "quarter_turn_y": {
+        "openvr_rows": [
+          0,
+          0,
+          1,
+          1,
+          0,
+          1,
+          0,
+          2,
+          -1,
+          0,
+          0,
+          3
+        ],
+        "unity_position": [
+          1,
+          2,
+          -3
+        ],
+        "unity_quaternion_xyzw": [
+          0,
+          -0.70710677,
+          0,
+          0.70710677
+        ],
+        "local_openvr_origin": [
+          0.25,
+          -0.5,
+          0.125
+        ],
+        "local_openvr_dir": [
+          0.6,
+          0,
+          -0.8
+        ],
+        "managed_unit_scale_world_origin": [
+          1.125,
+          1.5,
+          2.75
+        ],
+        "managed_unit_scale_world_dir": [
+          -0.7999999,
+          0,
+          -0.6
+        ]
+      },
+      "mixed_axis_half_turn": {
+        "openvr_rows": [
+          0,
+          -1,
+          0,
+          0,
+          -1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          -1,
+          0
+        ],
+        "unity_position": [
+          0,
+          0,
+          0
+        ],
+        "unity_quaternion_xyzw": [
+          0.70710677,
+          0.70710677,
+          0,
+          0
+        ],
+        "local_openvr_origin": [
+          0.25,
+          -0.5,
+          0.125
+        ],
+        "local_openvr_dir": [
+          0.6,
+          0,
+          -0.8
+        ],
+        "managed_unit_scale_world_origin": [
+          -0.49999994,
+          0.24999996,
+          -0.124999985
+        ],
+        "managed_unit_scale_world_dir": [
+          3.576279e-08,
+          0.59999996,
+          0.7999999
+        ]
+      }
+    }
+  }
+}

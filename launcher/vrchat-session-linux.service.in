@@ -1,0 +1,16 @@
+[Unit]
+Description=VRChat session
+PartOf=graphical-session.target
+After=graphical-session.target
+
+[Service]
+Type=exec
+ExecStart="@LAUNCHER@/start-vrchat.sh" --service
+RuntimeDirectory=vrchat-session-linux
+RuntimeDirectoryMode=0700
+StateDirectory=vrchat-session-linux
+StateDirectoryMode=0700
+UMask=0077
+KillMode=mixed
+SuccessExitStatus=143
+TimeoutStopSec=6min

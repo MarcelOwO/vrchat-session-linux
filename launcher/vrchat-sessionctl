@@ -1,0 +1,107 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+unit=vrchat-session-linux.service
+launcher_dir="$(dirname -- "$(realpath -- "${BASH_SOURCE[0]}")")"
+log_dir="${XDG_STATE_HOME:-$HOME/.local/state}/${unit%.service}"
+runtime_dir="${XDG_RUNTIME_DIR:-/run/user/$UID}/${unit%.service}"
+mode=${1:-}
+
+die() {
+    printf '%s\n' "$*" >&2
+    exit 1
+}
+
+get_unit() {
+    local properties key value
+    properties=$(timeout 5 systemctl --user show "$unit" \
+        --property=LoadState,ActiveState,Result,InvocationID) ||
+        die "Could not query the VRChat user service."
+    load='' state='' result='' invocation=''
+    while IFS='=' read -r key value; do
+        case "$key" in
+            LoadState) load=$value ;;
+            ActiveState) state=$value ;;
+            Result) result=$value ;;
+            InvocationID) invocation=$value ;;
+        esac
+    done <<< "$properties"
+    [[ $load == loaded ]] || die "The VRChat user service is not installed."
+    if [[ ! $invocation =~ ^[[:xdigit:]]{32}$ || $invocation == 00000000000000000000000000000000 ]]; then
+        invocation=
+    fi
+}
+
+case "$mode" in
+    start)
+        exec systemctl --user start "$unit"
+        ;;
+    confirm|stop|restart-wayvr|switch-audio|restore-audio)
+        get_unit
+        [[ -n $invocation && ${2:-} == "$invocation" ]] ||
+            die "That VRChat session is no longer active."
+        case "$state" in
+            active|activating) ;;
+            *) die "That VRChat session is already ending or closed." ;;
+        esac
+        if [[ $mode == stop ]]; then
+            exec systemctl --user stop --no-block "$unit"
+        fi
+        events_file="$log_dir/service-$invocation.events"
+        phase=$(awk '/^@vrchat phase / { phase = $3 } END {print phase}' "$events_file") ||
+            die "Session events are unavailable."
+        if [[ $mode == confirm ]]; then
+            [[ $phase == confirm ]] || die "The session is not waiting for the controllers and trackers."
+        else
+            [[ $state == active && $phase == running ]] || die "Wait for VRChat to be running."
+            if [[ $mode == restart-wayvr ]]; then
+                overlay=$(awk '/^@vrchat overlay / { state = $3 } END {print state}' "$events_file")
+                [[ $overlay == running || $overlay == unavailable ]] ||
+                    die "WayVR is managed elsewhere or is already restarting."
+            fi
+        fi
+        (set -o noclobber; : >"$runtime_dir/$mode-$invocation") ||
+            die "This request is already pending."
+        ;;
+    status)
+        get_unit
+        id=$invocation
+        if [[ -z $id && -r $log_dir/latest-service ]]; then
+            read -r id <"$log_dir/latest-service" || id=
+        fi
+        log_file='' events='' output=''
+        if [[ $id =~ ^[[:xdigit:]]{32}$ ]]; then
+            candidate="$log_dir/service-$id"
+            # Read events first so a new phase never precedes its earlier log lines.
+            if [[ -r $candidate.events ]]; then
+                IFS= read -r -d '' events <"$candidate.events" || :
+            fi
+            if [[ -r $candidate.log ]]; then
+                log_file="$candidate.log"
+                output=$(tail -c 32768 -- "$log_file" | tail -n 160)
+            fi
+        else
+            id=
+        fi
+        tracking=null
+        if [[ $state == active || $state == activating ]]; then
+            if health=$(timeout 2 "$launcher_dir/start-rust-face-tracking" --health 2>/dev/null) &&
+                tracking=$(jq -ce 'select(.schema == 1 and (.eye | type) == "object" and (.face | type) == "object")' \
+                    <<< "$health"); then
+                :
+            else
+                tracking='{"eye":{"state":"unavailable","detail":"Tracking health probe failed."},"face":{"state":"unavailable","detail":"Tracking health probe failed."}}'
+            fi
+        fi
+        restore=false
+        if [[ -n $invocation && -f $runtime_dir/audio-$invocation ]]; then restore=true; fi
+        jq -nc --arg unit "$state" --arg result "$result" --arg id "$id" --argjson tracking "$tracking" \
+            --argjson restore "$restore" \
+            --arg log "$log_file" --arg output "$output" --arg events "$events" \
+            '{unit: $unit, result: $result, id: $id, log: $log, output: $output, events: $events, tracking: $tracking, restore: $restore}'
+        ;;
+    *)
+        printf 'Usage: %s start | status | {confirm|stop|restart-wayvr|switch-audio|restore-audio} ID\n' "${0##*/}" >&2
+        exit 2
+        ;;
+esac

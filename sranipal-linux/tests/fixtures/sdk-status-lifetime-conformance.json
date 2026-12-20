@@ -1,0 +1,334 @@
+{
+  "trace_fixture": {
+    "file": "sdk-status-lifetime-traces.json",
+    "sha256": "8e35a5bfaefe2efab8fc047b6bcd1d92647a81827cda094fdcb2e51e305716b5",
+    "base_scenarios": 24,
+    "extended_scenarios": 190
+  },
+  "extended_scenario_count": 190,
+  "successful_lifecycle_scenarios": [
+    {
+      "initial_order": [
+        1,
+        3
+      ],
+      "released": 1,
+      "queried_handle_before_after_restart": 101,
+      "requested_stop_handles": [
+        100,
+        101
+      ],
+      "release_preserves_stored_handles": true,
+      "mock_public_status_before_after_restart": [
+        2,
+        1,
+        2
+      ]
+    },
+    {
+      "initial_order": [
+        1,
+        3
+      ],
+      "released": 3,
+      "queried_handle_before_after_restart": 101,
+      "requested_stop_handles": [
+        100,
+        102
+      ],
+      "release_preserves_stored_handles": true,
+      "mock_public_status_before_after_restart": [
+        2,
+        2,
+        2
+      ]
+    },
+    {
+      "initial_order": [
+        3,
+        1
+      ],
+      "released": 3,
+      "queried_handle_before_after_restart": 102,
+      "requested_stop_handles": [
+        100,
+        101
+      ],
+      "release_preserves_stored_handles": true,
+      "mock_public_status_before_after_restart": [
+        2,
+        2,
+        2
+      ]
+    },
+    {
+      "initial_order": [
+        3,
+        1
+      ],
+      "released": 1,
+      "queried_handle_before_after_restart": 102,
+      "requested_stop_handles": [
+        100,
+        102
+      ],
+      "release_preserves_stored_handles": true,
+      "mock_public_status_before_after_restart": [
+        2,
+        1,
+        2
+      ]
+    },
+    {
+      "initial_order": [
+        0,
+        2
+      ],
+      "released": 0,
+      "queried_handle_before_after_restart": 100,
+      "requested_stop_handles": [
+        100,
+        101
+      ],
+      "release_preserves_stored_handles": true,
+      "mock_public_status_before_after_restart": [
+        2,
+        1,
+        2
+      ]
+    },
+    {
+      "initial_order": [
+        0,
+        2
+      ],
+      "released": 2,
+      "queried_handle_before_after_restart": 100,
+      "requested_stop_handles": [
+        100,
+        102
+      ],
+      "release_preserves_stored_handles": true,
+      "mock_public_status_before_after_restart": [
+        2,
+        1,
+        2
+      ]
+    },
+    {
+      "initial_order": [
+        2,
+        0
+      ],
+      "released": 2,
+      "queried_handle_before_after_restart": 100,
+      "requested_stop_handles": [
+        100,
+        101
+      ],
+      "release_preserves_stored_handles": true,
+      "mock_public_status_before_after_restart": [
+        2,
+        1,
+        2
+      ]
+    },
+    {
+      "initial_order": [
+        2,
+        0
+      ],
+      "released": 0,
+      "queried_handle_before_after_restart": 100,
+      "requested_stop_handles": [
+        100,
+        102
+      ],
+      "release_preserves_stored_handles": true,
+      "mock_public_status_before_after_restart": [
+        2,
+        1,
+        2
+      ]
+    }
+  ],
+  "partial_initialization_failure_scenarios": [
+    {
+      "initial_order": [
+        1,
+        3
+      ],
+      "failed_import": "ViveSR_CreateModule",
+      "initial_error": 1026,
+      "queried_handle_after_failure": 101,
+      "mock_public_status": 2,
+      "mock_query_error": 0
+    },
+    {
+      "initial_order": [
+        1,
+        3
+      ],
+      "failed_import": "ViveSR_InitialModule",
+      "initial_error": 1026,
+      "queried_handle_after_failure": 101,
+      "mock_public_status": 2,
+      "mock_query_error": 0
+    },
+    {
+      "initial_order": [
+        1,
+        3
+      ],
+      "failed_import": "ViveSR_StartModule",
+      "initial_error": 1026,
+      "queried_handle_after_failure": 101,
+      "mock_public_status": 2,
+      "mock_query_error": 0
+    },
+    {
+      "initial_order": [
+        1,
+        3
+      ],
+      "failed_import": "ViveSR_LinkModule",
+      "initial_error": 1026,
+      "queried_handle_after_failure": 101,
+      "mock_public_status": 2,
+      "mock_query_error": 0
+    },
+    {
+      "initial_order": [
+        3,
+        1
+      ],
+      "failed_import": "ViveSR_CreateModule",
+      "initial_error": 1026,
+      "queried_handle_after_failure": -1,
+      "mock_public_status": 0,
+      "mock_query_error": 1011
+    },
+    {
+      "initial_order": [
+        3,
+        1
+      ],
+      "failed_import": "ViveSR_InitialModule",
+      "initial_error": 1026,
+      "queried_handle_after_failure": -1,
+      "mock_public_status": 0,
+      "mock_query_error": 1011
+    },
+    {
+      "initial_order": [
+        3,
+        1
+      ],
+      "failed_import": "ViveSR_StartModule",
+      "initial_error": 1026,
+      "queried_handle_after_failure": -1,
+      "mock_public_status": 0,
+      "mock_query_error": 1011
+    },
+    {
+      "initial_order": [
+        3,
+        1
+      ],
+      "failed_import": "ViveSR_LinkModule",
+      "initial_error": 1026,
+      "queried_handle_after_failure": -1,
+      "mock_public_status": 0,
+      "mock_query_error": 1011
+    },
+    {
+      "initial_order": [
+        0,
+        2
+      ],
+      "failed_import": "ViveSR_CreateModule",
+      "initial_error": 1026,
+      "queried_handle_after_failure": -1,
+      "mock_public_status": 0,
+      "mock_query_error": 1011
+    },
+    {
+      "initial_order": [
+        0,
+        2
+      ],
+      "failed_import": "ViveSR_InitialModule",
+      "initial_error": 1026,
+      "queried_handle_after_failure": -1,
+      "mock_public_status": 0,
+      "mock_query_error": 1011
+    },
+    {
+      "initial_order": [
+        0,
+        2
+      ],
+      "failed_import": "ViveSR_StartModule",
+      "initial_error": 1026,
+      "queried_handle_after_failure": -1,
+      "mock_public_status": 0,
+      "mock_query_error": 1011
+    },
+    {
+      "initial_order": [
+        0,
+        2
+      ],
+      "failed_import": "ViveSR_LinkModule",
+      "initial_error": 1026,
+      "queried_handle_after_failure": -1,
+      "mock_public_status": 0,
+      "mock_query_error": 1011
+    },
+    {
+      "initial_order": [
+        2,
+        0
+      ],
+      "failed_import": "ViveSR_CreateModule",
+      "initial_error": 1026,
+      "queried_handle_after_failure": -1,
+      "mock_public_status": 0,
+      "mock_query_error": 1011
+    },
+    {
+      "initial_order": [
+        2,
+        0
+      ],
+      "failed_import": "ViveSR_InitialModule",
+      "initial_error": 1026,
+      "queried_handle_after_failure": -1,
+      "mock_public_status": 0,
+      "mock_query_error": 1011
+    },
+    {
+      "initial_order": [
+        2,
+        0
+      ],
+      "failed_import": "ViveSR_StartModule",
+      "initial_error": 1026,
+      "queried_handle_after_failure": -1,
+      "mock_public_status": 0,
+      "mock_query_error": 1011
+    },
+    {
+      "initial_order": [
+        2,
+        0
+      ],
+      "failed_import": "ViveSR_LinkModule",
+      "initial_error": 1026,
+      "queried_handle_after_failure": -1,
+      "mock_public_status": 0,
+      "mock_query_error": 1011
+    }
+  ],
+  "scenario_count": 214
+}

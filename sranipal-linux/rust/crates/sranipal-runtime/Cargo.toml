@@ -1,0 +1,20 @@
+[package]
+name = "sranipal-runtime"
+version.workspace = true
+edition.workspace = true
+
+[features]
+model-tests = []
+
+[dependencies]
+sranipal-core = { path = "../sranipal-core" }
+sranipal-hid = { path = "../sranipal-hid" }
+sranipal-usb = { path = "../sranipal-usb" }
+sranipal-v4l2 = { path = "../sranipal-v4l2" }
+libc = "=0.2.191"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha2 = "0.10"
+
+[build-dependencies]
+cc = "1"

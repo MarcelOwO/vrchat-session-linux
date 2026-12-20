@@ -1,0 +1,18 @@
+[package]
+name = "sranipal-ffi"
+version.workspace = true
+edition.workspace = true
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[features]
+model-tests = []
+
+[dependencies]
+serde_json = "1"
+sranipal-core = { path = "../sranipal-core" }
+sranipal-usb = { path = "../sranipal-usb" }
+sranipal-hid = { path = "../sranipal-hid" }
+sranipal-v4l2 = { path = "../sranipal-v4l2" }
+sranipal-runtime = { path = "../sranipal-runtime" }

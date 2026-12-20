@@ -1,0 +1,36 @@
+"""Tobii platform service wire errors and their TTP parser equivalents."""
+
+PROTOCOL_UNAUTHORIZED = 0x20000505
+PROTOCOL_STATE_ERROR = 0x20000508
+
+# platform_runtime_VR4U2P2_service.exe, 0x414f9a and 0x411020.
+_WIRE_TO_PARSER = {
+    0: 0,
+    0x20000402: 7, 0x20000407: 11, 0x2000040a: 8,
+    0x20000500: 9, 0x20000501: 10, 0x20000502: 11,
+    0x20000503: 12, 0x20000504: 13, PROTOCOL_UNAUTHORIZED: 14,
+    0x20000506: 15, 0x20000507: 16, PROTOCOL_STATE_ERROR: 17,
+    0x20000509: 18, 0x20000510: 19, 0x20000511: 11,
+    0x20000512: 11, 0x20000513: 11, 0x20000514: 11,
+    0x20000515: 20, 0x20000516: 21,
+}
+_PARSER_NAMES = {
+    0: 'NO_ERROR', 2: 'UNKNOWN', 7: 'PROTOCOL_LEGACY_BAD_FORMAT',
+    8: 'PROTOCOL_LEGACY_MISSING_UPGRADE', 9: 'PROTOCOL_UNKNOWN_OPERATION',
+    10: 'PROTOCOL_UNSUPPORTED_OPERATION', 11: 'PROTOCOL_OPERATION_FAILED',
+    12: 'PROTOCOL_INVALID_PAYLOAD', 13: 'PROTOCOL_UNKNOWN_ID',
+    14: 'PROTOCOL_UNAUTHORIZED', 15: 'PROTOCOL_EXTENSION_REQUIRED',
+    16: 'PROTOCOL_INTERNAL_ERROR', 17: 'PROTOCOL_STATE_ERROR',
+    18: 'PROTOCOL_INVALID_PARAMETER', 19: 'PROTOCOL_OPERATION_ABORTED',
+    20: 'PROTOCOL_NOT_ENABLED', 21: 'PROTOCOL_TOO_MANY_SUBSCRIBERS',
+}
+
+
+def parser_error(wire_status):
+    if type(wire_status) is not int or not 0 <= wire_status <= 0xffffffff:
+        raise ValueError('Expected a device uint32 status')
+    return _WIRE_TO_PARSER.get(wire_status, 2)
+
+
+def wire_status_name(wire_status):
+    return 'TTP_PARSER_ERROR_' + _PARSER_NAMES[parser_error(wire_status)]
